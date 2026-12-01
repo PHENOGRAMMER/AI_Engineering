@@ -21,9 +21,16 @@ def bot(message):
 
 
 def main():
-    user_input = input('Ask Something:')
-    bot_answer = bot(user_input)
-    print(bot_answer)
+    while True:
+        user_input = input(
+            'Ask Something: (type "q" to terminate):').strip().lower()
+
+        if user_input == 'q':
+            print("Byee!")
+            break
+
+        bot_answer = bot(user_input)
+        print(bot_answer)
 
 
 if __name__ == "__main__":
