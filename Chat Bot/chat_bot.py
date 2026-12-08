@@ -9,10 +9,19 @@ llm = OpenAI(
     base_url='https://api.groq.com/openai/v1'
 )
 
-messages = []
+messages = [
+    {
+        "role": "system",
+        "content": '''You are a helpful assistant, Your name is Pax. Intorduce yourself in the first message, Give short and helpful answers.'''
+    }
+]
+
+
+total_tokens = 0
 
 
 def bot(message):
+    global total_tokens
     messages.append({
         "role": "user",
         "content": message
@@ -26,6 +35,9 @@ def bot(message):
         "role": "assistant",
         "content": response_text
     })
+
+    total_tokens = total_tokens + response.usage.total_tokens
+
     return response_text
 
 
@@ -44,6 +56,7 @@ def chat():
 
 def main():
     chat()
+    print(f"Consumed Tokens: {total_tokens}")
 
 
 if __name__ == "__main__":
