@@ -4,59 +4,71 @@ from openai import OpenAI
 
 dotenv.load_dotenv()
 
-llm = OpenAI(
-    api_key=os.getenv("GROQ_API_KEY"),
-    base_url='https://api.groq.com/openai/v1'
-)
 
-messages = [
-    {
-        "role": "system",
-        "content": '''You are a helpful assistant, Your name is Pax. Intorduce yourself in the first message, Give short and helpful answers.'''
-    }
-]
+class Chat_Bot:
+    def __init__(self):
+        self.llm = OpenAI(
+            api_key=os.getenv("GROQ_API_KEY"),
+            base_url='https://api.groq.com/openai/v1'
+        )
 
+        self.messages = [
+            {
+                "role": "system",
+                "content": '''You are a helpful assistant, Your name is Pax. Intorduce yourself in the first message, Give short and helpful answers.'''
+            }
+        ]
 
-total_tokens = 0
+        self.total_tokens = 0
+        self.input_tokens = 0
+        self.output_tokens = 0
 
+    def bot(self, message):
+        global total_tokens
+        self.messages.append({
+            "role": "user",
+            "content": message
+        })
+        response = self.llm.chat.completions.create(
+            model='openai/gpt-oss-120b',
+            messages=self.messages)
 
-def bot(message):
-    global total_tokens
-    messages.append({
-        "role": "user",
-        "content": message
-    })
-    response = llm.chat.completions.create(
-        model='openai/gpt-oss-120b',
-        messages=messages)
+        response_text = response.choices[0].message.content
+        self.messages.append({
+            "role": "assistant",
+            "content": response_text
+        })
 
-    response_text = response.choices[0].message.content
-    messages.append({
-        "role": "assistant",
-        "content": response_text
-    })
+        self.total_tokens += response.usage.total_tokens
+        self.input_tokens += response.usage.prompt_tokens
+        self.output_tokens += response.usage.completion_tokens
 
-    total_tokens = total_tokens + response.usage.total_tokens
+        return response_text
 
-    return response_text
+    def chat(self):
+        while True:
+            user_input = input(
+                'Ask Something: (type "q" to terminate):').strip().lower()
 
+            if user_input == 'q':
+                print("Byee!")
+                break
 
-def chat():
-    while True:
-        user_input = input(
-            'Ask Something: (type "q" to terminate):').strip().lower()
+            bot_answer = self.bot(user_input)
+            print(bot_answer)
 
-        if user_input == 'q':
-            print("Byee!")
-            break
+    def report(self):
+        for message in self.messages:
+            print(message)
+        print(f"Total tokens used: {self.total_tokens}")
 
-        bot_answer = bot(user_input)
-        print(bot_answer)
+        print(f'$ {(self.output_tokens * 0.05 + self.output_tokens * 0.08)/1000000}')
 
 
 def main():
-    chat()
-    print(f"Consumed Tokens: {total_tokens}")
+    bot = Chat_Bot()
+    bot.chat()
+    bot.report()
 
 
 if __name__ == "__main__":
