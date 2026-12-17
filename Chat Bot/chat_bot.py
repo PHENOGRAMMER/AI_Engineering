@@ -1,6 +1,8 @@
 import dotenv
 import os
 from openai import OpenAI
+from transformers import AutoTokenizer
+
 
 dotenv.load_dotenv()
 
@@ -46,12 +48,27 @@ class Chat_Bot:
         return response_text
 
     def chat(self):
+        tokenizer_id = os.getenv("HF_TOKENIZER_ID", "bert-base-uncased")
+        encoding = AutoTokenizer.from_pretrained(
+            tokenizer_id,
+            token=os.getenv("HF_TOKEN")
+        )
         while True:
             user_input = input(
                 'Ask Something: (type "q" to terminate):').strip().lower()
 
             if user_input == 'q':
                 print("Byee!")
+                break
+
+            token_count = len(encoding.encode(user_input))
+
+            if token_count > 15:
+                print("Your input is too long. Try a shorter prompt")
+                continue
+
+            if self.total_tokens > 300:
+                print("Exceeded token limit")
                 break
 
             bot_answer = self.bot(user_input)
