@@ -7,6 +7,9 @@ name = "pypi"
 requests = "*"
 openai = "*"
 dotenv = "*"
+tiktoken = "*"
+torch = "*"
+transformers = "*"
 
 [dev-packages]
 

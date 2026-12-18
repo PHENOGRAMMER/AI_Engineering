@@ -1,5 +1,6 @@
 import dotenv
 import os
+import time
 from openai import OpenAI
 from transformers import AutoTokenizer
 
@@ -25,6 +26,49 @@ class Chat_Bot:
         self.input_tokens = 0
         self.output_tokens = 0
 
+        self.iteration = 0
+
+
+    def trim_messages(self, max_numbers=4):
+        if len(self.messages) < max_numbers:
+            return
+        system_messages = [m for m in self.messages if m['role'] == 'system']
+        other_messages = [m for m in self.messages if m['role'] != 'system']
+
+        trim_messages = other_messages[-max_numbers:]
+        self.messages = [*system_messages, *trim_messages]
+
+
+    def summarize_messages(self):
+        if self.iteration % 5 != 0:
+            return
+
+        system_messages = [m for m in self.messages if m['role'] == 'system']
+        other_messages = [m for m in self.messages if m['role'] != 'system']
+        
+        early_messages, last_messages = (
+            other_messages[0:5],
+            other_messages[5:]
+            )
+
+        response = self.llm.chat.completions.create(
+                    model='openai/gpt-oss-120b',
+                    messages=[
+                        {
+                            "role": "system",
+                            "content": "Summarize these messages concisely, keeping key facts and decisions."
+                        }, *early_messages
+                    ],
+            )
+        summarized_mesage = {
+                    'role': 'system',
+                    'content': f'''This is a summary of the five early messages:
+                        {response.choices[0].message.content}'''
+            }
+        self.messages = [*system_messages, summarized_mesage, *last_messages]
+        print("Summarization was successful")
+
+
     def bot(self, message):
         global total_tokens
         self.messages.append({
@@ -33,17 +77,33 @@ class Chat_Bot:
         })
         response = self.llm.chat.completions.create(
             model='openai/gpt-oss-120b',
-            messages=self.messages)
+            messages=self.messages,
+            stream=True
+            )
+        
+        response_text = ''
+        for chunk in response:
+            if chunk.choices:
+                delta = chunk.choices[0].delta.content
+                if delta:
+                    print(delta, end='', flush=True)
+                    response_text += delta
+                    time.sleep(0.05)
 
-        response_text = response.choices[0].message.content
+            if chunk.usage:
+                self.total_tokens += chunk.usage.total_tokens
+                self.input_tokens += chunk.usage.prompt_tokens
+                self.output_tokens += chunk.usage.completion_tokens
+
+        print()
+
         self.messages.append({
             "role": "assistant",
             "content": response_text
         })
 
-        self.total_tokens += response.usage.total_tokens
-        self.input_tokens += response.usage.prompt_tokens
-        self.output_tokens += response.usage.completion_tokens
+        self.trim_messages()
+        self.summarize_messages()
 
         return response_text
 
@@ -54,6 +114,8 @@ class Chat_Bot:
             token=os.getenv("HF_TOKEN")
         )
         while True:
+            self.iteration += 1
+            
             user_input = input(
                 'Ask Something: (type "q" to terminate):').strip().lower()
 
@@ -67,12 +129,11 @@ class Chat_Bot:
                 print("Your input is too long. Try a shorter prompt")
                 continue
 
-            if self.total_tokens > 300:
+            if self.total_tokens > 30000:
                 print("Exceeded token limit")
                 break
 
-            bot_answer = self.bot(user_input)
-            print(bot_answer)
+            self.bot(user_input)
 
     def report(self):
         for message in self.messages:
