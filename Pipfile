@@ -8,8 +8,9 @@ requests = "*"
 openai = "*"
 dotenv = "*"
 tiktoken = "*"
-torch = "*"
 transformers = "*"
+torch = "*"
+sentence-transformers = "*"
 
 [dev-packages]
 
